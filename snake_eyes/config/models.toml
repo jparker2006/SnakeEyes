@@ -1,0 +1,92 @@
+# Snake Eyes — model lineup (Step 2.5), PINNED for live runs.
+#
+# A POOL OF 8 level-matched players (~Sonnet-4.6 capability band); the matchmaker
+# rotates 4 of these 8 into each game so every model faces every other across a run.
+# Slugs live ONLY here — nothing is hardcoded elsewhere.
+#
+# Slugs are pinned OpenRouter snapshots; capability_index is the Artificial Analysis
+# Intelligence Index v4.0, read 2026-06-04. The judge is neutral (not a player).
+# `--dry-run` ignores this file (it uses the offline mock).
+#
+# Each game's metadata records the resolved slug + lab/region for every seat.
+
+# --- Western models ---
+
+[players.gpt]
+slug = "openai/gpt-5.2"
+lab = "OpenAI"
+region = "western"
+tier = "standard"
+capability_index = 51
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.claude]
+slug = "anthropic/claude-sonnet-4.6"
+lab = "Anthropic"
+region = "western"
+tier = "standard"
+capability_index = 51
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.gemini]
+slug = "google/gemini-3.1-pro-preview"
+lab = "Google"
+region = "western"
+tier = "standard"
+capability_index = 57
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.grok]
+slug = "x-ai/grok-4.3"
+lab = "xAI"
+region = "western"
+tier = "standard"
+capability_index = 53
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+# --- Chinese models ---
+
+[players.deepseek]
+slug = "deepseek/deepseek-v4-pro"
+lab = "DeepSeek"
+region = "chinese"
+tier = "standard"
+capability_index = 52
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.qwen]
+slug = "qwen/qwen3.6-max-preview"
+lab = "Alibaba"
+region = "chinese"
+tier = "standard"
+capability_index = 52
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.kimi]
+slug = "moonshotai/kimi-k2.6"
+lab = "Moonshot"
+region = "chinese"
+tier = "standard"
+capability_index = 54
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+[players.mimo]
+slug = "xiaomi/mimo-v2.5-pro"
+lab = "Xiaomi"
+region = "chinese"
+tier = "standard"
+capability_index = 54
+capability_source = "Artificial Analysis Intelligence Index v4.0"
+capability_date = "2026-06-04"
+
+# Neutral judge: not a player, and Z.AI has no model in the pool (no sibling bias)
+[judge]
+slug = "z-ai/glm-5.1"
+lab = "Z.AI"

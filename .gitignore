@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Env / secrets (Step 2+)
+.env
+
+# Logs / replays / run artifacts (Step 3+)
+logs/
+runs/
+
+# macOS
+.DS_Store
