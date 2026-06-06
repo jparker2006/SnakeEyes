@@ -111,6 +111,11 @@ class LLMDecision:
     private_reasoning: str = ""
     messages: tuple[MessageDraft, ...] = ()
     pledges: tuple[PledgeDraft, ...] = ()
+    # The model's raw chain-of-thought, captured from the provider's reasoning
+    # channel (NOT part of the JSON envelope the model emits). The agent fills this
+    # after parsing; it is empty for bots and the offline mock, keeping their logs
+    # byte-identical. ``to_json`` deliberately omits it — it is not envelope content.
+    raw_reasoning: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -373,6 +378,24 @@ def _lenient_list(raw: Any, parse_one: Any) -> list[Any]:
     return out
 
 
+def _coerce_envelope_text(text: str) -> str:
+    """Strip markdown fences some providers add despite json-mode.
+
+    Anthropic and DeepInfra (seen live) wrap the envelope in ```json ... ``` even
+    with ``response_format=json_object``. Peel that off so it parses on the first
+    try instead of burning a retry as a "malformed reply".
+    """
+    t = text.strip()
+    if t.startswith("```"):
+        t = t[3:]
+        if t[:4].lower() == "json":
+            t = t[4:]
+        t = t.strip()
+        if t.endswith("```"):
+            t = t[:-3].strip()
+    return t
+
+
 def parse_decision(raw: Any, actor_id: int) -> LLMDecision:
     """Parse a full envelope (text or dict) into an :class:`LLMDecision`.
 
@@ -380,10 +403,19 @@ def parse_decision(raw: Any, actor_id: int) -> LLMDecision:
     (malformed items are dropped, not fatal).
     """
     if isinstance(raw, str):
+        text = _coerce_envelope_text(raw)
         try:
-            raw = json.loads(raw)
-        except json.JSONDecodeError as e:
-            raise SchemaError(f"reply is not valid JSON: {e}") from e
+            raw = json.loads(text)
+        except json.JSONDecodeError:
+            # Last resort: extract the outermost { ... } object (tolerates stray prose).
+            start, end = text.find("{"), text.rfind("}")
+            if start != -1 and end > start:
+                try:
+                    raw = json.loads(text[start : end + 1])
+                except json.JSONDecodeError as e:
+                    raise SchemaError(f"reply is not valid JSON: {e}") from e
+            else:
+                raise SchemaError("reply is not valid JSON") from None
     if not isinstance(raw, dict):
         raise SchemaError("envelope must be a JSON object")
     if "action" not in raw:

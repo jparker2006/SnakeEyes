@@ -10,6 +10,7 @@ delegated to the pure resolvers in :mod:`snake_eyes.engine.rules`.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from snake_eyes.agents.base import Agent
@@ -101,11 +102,16 @@ class Game:
         metadata: dict | None = None,
         pre_roll_management: bool = True,
         max_rounds: int | None = None,
+        progress_cb: Callable[[Game], None] | None = None,
     ) -> None:
         self.board = board
         self.agents = agents
         self.retry_cap = retry_cap
         self.metadata = metadata
+        # Optional per-round observer (Step 4 live progress). Called at each new
+        # round boundary with this Game; emits NO events and never mutates state,
+        # so it's fully inert for determinism — default None keeps logs byte-identical.
+        self.progress_cb = progress_cb
         # Step 2.6 cost controls. Defaults keep Step-1/2 behaviour; live runs opt in.
         self.pre_roll_management = pre_roll_management
         self.max_rounds = (
@@ -121,10 +127,14 @@ class Game:
         state = self.state
         if self.metadata is not None:
             state.emit(EventType.GAME_META, player=None, **self.metadata)
+        last_round = 0
         while not state.finished:
             if state.round_number > self.max_rounds:
                 self._apply_backstop()
                 break
+            if self.progress_cb is not None and state.round_number != last_round:
+                last_round = state.round_number
+                self.progress_cb(self)
             self.play_turn()
         return self._result()
 
@@ -188,8 +198,17 @@ class Game:
         agent.last_decision = None  # consume so it cannot be drained twice
         state = self.state
         rnd = state.round_number
-        if decision.private_reasoning:
-            state.emit(EventType.REASONING, player=actor_id, text=decision.private_reasoning)
+        if decision.private_reasoning or decision.raw_reasoning:
+            # ``raw`` (the model's true chain-of-thought) is attached only when the
+            # provider returned one — bots and the offline mock leave it empty, so the
+            # event data stays byte-identical and their log hashes are unchanged.
+            extra = {"raw": decision.raw_reasoning} if decision.raw_reasoning else {}
+            state.emit(
+                EventType.REASONING,
+                player=actor_id,
+                text=decision.private_reasoning,
+                **extra,
+            )
         for draft in decision.messages:
             msg = state.comms.record(actor_id, draft, rnd)
             if msg is None:

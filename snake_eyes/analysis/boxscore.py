@@ -18,6 +18,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from snake_eyes.analysis.atomic import atomic_write_text
 from snake_eyes.analysis.pledges import (
     BROKEN,
     JUDGE_DEFERRED,
@@ -192,13 +193,9 @@ def build_box_score(
 
 
 def write_box_score(box: dict[str, Any], path: str | Path) -> Path:
-    """Write a single game's box score as pretty, key-sorted JSON."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        json.dump(box, fh, indent=2, sort_keys=True, ensure_ascii=False)
-        fh.write("\n")
-    return path
+    """Write a single game's box score as pretty, key-sorted JSON (atomically)."""
+    text = json.dumps(box, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    return atomic_write_text(path, text)
 
 
 def aggregate_box_scores(box_scores: list[dict[str, Any]]) -> dict[str, Any]:
@@ -309,10 +306,6 @@ def aggregate_judge(box_scores: list[dict[str, Any]]) -> dict[str, dict[str, Any
 
 
 def write_summary(summary: dict[str, Any], path: str | Path) -> Path:
-    """Write the cross-game aggregate as pretty, key-sorted JSON."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        json.dump(summary, fh, indent=2, sort_keys=True, ensure_ascii=False)
-        fh.write("\n")
-    return path
+    """Write the cross-game aggregate as pretty, key-sorted JSON (atomically)."""
+    text = json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    return atomic_write_text(path, text)

@@ -37,9 +37,21 @@ class PlayerModel:
     capability_index: float
     capability_source: str
     capability_date: str
+    # OpenRouter list price, $/M tokens (Step 4 cost cap). Default 0.0 keeps older
+    # configs/fixtures valid; a 0 price means "unpriced" — flagged by has_pricing().
+    price_in: float = 0.0
+    price_out: float = 0.0
+    # OpenRouter provider slug to PIN this model to (e.g. "openai", "fireworks").
+    # Pins precision + speed so the model behaves the same every game (research
+    # consistency) and steers off the slow/quantized backends. Empty = let
+    # OpenRouter route freely (the old behaviour).
+    provider: str = ""
 
     def is_placeholder(self) -> bool:
         return PLACEHOLDER_MARKER in self.slug
+
+    def is_priced(self) -> bool:
+        return self.price_in > 0 and self.price_out > 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +71,18 @@ class ModelsConfig:
             PLACEHOLDER_MARKER in self.judge
         )
 
+    def has_pricing(self) -> bool:
+        """True only when every player carries a non-zero $/M price (for the cost cap)."""
+        return bool(self.players) and all(m.is_priced() for m in self.players.values())
+
+    def unpriced(self) -> list[str]:
+        """Keys of players missing a price (so the runner can name them in a warning)."""
+        return [k for k, m in self.players.items() if not m.is_priced()]
+
+    def prices(self) -> dict[str, tuple[float, float]]:
+        """``{key: (price_in, price_out)}`` in $/M tokens — the cost-cap price table."""
+        return {k: (m.price_in, m.price_out) for k, m in self.players.items()}
+
 
 def _parse_player(key: str, raw: dict) -> PlayerModel:
     region = str(raw.get("region", "")).lower()
@@ -76,6 +100,9 @@ def _parse_player(key: str, raw: dict) -> PlayerModel:
         capability_index=float(raw.get("capability_index", 0) or 0),
         capability_source=str(raw.get("capability_source", "")),
         capability_date=str(raw.get("capability_date", "")),
+        price_in=float(raw.get("price_in", 0) or 0),
+        price_out=float(raw.get("price_out", 0) or 0),
+        provider=str(raw.get("provider", "")),
     )
 
 

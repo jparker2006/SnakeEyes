@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from snake_eyes.analysis.atomic import atomic_write_text
 from snake_eyes.engine.events import Event, EventType
 from snake_eyes.engine.game import GameResult
 
@@ -85,14 +86,12 @@ def write_transcript(
     slugs: list[str] | None = None,
     extra: dict[str, Any] | None = None,
 ) -> Path:
-    """Write the omniscient JSONL to ``path`` (creating parent dirs)."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        for record in iter_records(game, result, seat_models=seat_models, slugs=slugs, extra=extra):
-            fh.write(json.dumps(record, separators=(",", ":"), sort_keys=True, ensure_ascii=False))
-            fh.write("\n")
-    return path
+    """Write the omniscient JSONL to ``path`` atomically (creating parent dirs)."""
+    lines = [
+        json.dumps(record, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+        for record in iter_records(game, result, seat_models=seat_models, slugs=slugs, extra=extra)
+    ]
+    return atomic_write_text(path, "".join(f"{line}\n" for line in lines))
 
 
 def load_transcript(path: str | Path) -> tuple[dict[str, Any], list[Event]]:

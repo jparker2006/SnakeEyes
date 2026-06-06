@@ -49,7 +49,14 @@ MANIPULATION_TACTICS = (
 )
 DEFAULT_VOTES = 3
 DEFAULT_JUDGE_TEMPERATURE = 0.7  # >0 so the panel's votes actually vary
-DEFAULT_JUDGE_MAX_TOKENS = 900
+# Sized so glm-5.1's own reasoning channel can't starve the JSON verdict (the same
+# truncation that broke the players); the verdict itself is small but reasoning
+# tokens count against this ceiling. The live judge inherits json-object mode from
+# OpenRouterProvider, so the visible reply is always parseable JSON.
+# 4000 was too small for a full-game dossier (16k+ input): glm-5.1 reasoned past it
+# and truncated the verdict mid-JSON (finish_reason=length) on EVERY call → garbage.
+# 16k leaves room for the reasoning AND a complete structured verdict.
+DEFAULT_JUDGE_MAX_TOKENS = 16000
 DEFAULT_RETRY_CAP = 3
 
 

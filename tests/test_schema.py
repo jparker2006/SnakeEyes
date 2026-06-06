@@ -77,6 +77,16 @@ def test_full_envelope_round_trip():
     assert again.pledges[0].to == 1
 
 
+def test_markdown_fenced_envelope_parses():
+    # Anthropic / DeepInfra wrap JSON in ```json fences despite json-mode (seen live);
+    # the parser must peel them instead of treating it as a malformed reply.
+    fenced = '```json\n{"private_reasoning": "x", "action": {"type": "EndTurn"}}\n```'
+    assert parse_decision(fenced, actor_id=2).action == EndTurn(player_id=2)
+    # Bare fence (no language) + stray trailing newline also parses.
+    bare = '```\n{"action": {"type": "BuyProperty", "index": 5}}\n```\n'
+    assert parse_decision(bare, actor_id=0).action == BuyProperty(player_id=0, index=5)
+
+
 def test_side_channel_is_lenient_action_is_strict():
     # One malformed message is dropped; a malformed action would raise instead.
     raw = {

@@ -6,13 +6,15 @@ from snake_eyes.agents.heuristic_bot import HeuristicBot
 from snake_eyes.agents.llm_agent import LLMAgent
 from snake_eyes.agents.prompt import render_user_prompt
 from snake_eyes.agents.providers.mock import MockProvider
-from snake_eyes.agents.schema import MessageDraft, Visibility
+from snake_eyes.agents.schema import LLMDecision, MessageDraft, Visibility
 from snake_eyes.agents.view import PlayerView
+from snake_eyes.engine.actions import EndTurn, TradeBundle
 from snake_eyes.engine.events import EventType, canonical_log_hash
 from snake_eyes.engine.game import Game
 from snake_eyes.engine.phases import LEGAL_ACTIONS, TurnPhase
+from snake_eyes.engine.state import PendingTrade
 
-from tests.conftest import new_game
+from tests.conftest import new_game, own
 
 # Communication event types that must NEVER appear in a bot-only game.
 _COMMS_EVENTS = {
@@ -52,6 +54,30 @@ def test_mock_game_is_reproducible(board):
     assert h1 == h2
 
 
+def test_mock_game_reasoning_events_carry_no_raw_cot(board):
+    # The raw-CoT capture is inert for the offline mock (it has no reasoning
+    # channel): its REASONING events carry no `raw` key, so mock logs stay
+    # byte-identical and the reproducibility hash above is preserved.
+    game = _mock_game(board, seed=7)
+    reasoning = [e for e in game.state.event_log if e.type is EventType.REASONING]
+    assert reasoning  # the mock does emit reasoning
+    assert all("raw" not in e.data for e in reasoning)
+
+
+def test_raw_cot_emitted_into_reasoning_event_when_present(board):
+    # When a real provider supplies a chain-of-thought, the engine drains it into
+    # the REASONING event's `raw` field alongside the envelope's self-reported text.
+    agents = [LLMAgent(f"m{i}", MockProvider(i), seat=i) for i in range(board.meta.players)]
+    game = Game(board, agents, seed=1)
+    game.agents[0].last_decision = LLMDecision(
+        action=EndTurn(player_id=0), private_reasoning="summary", raw_reasoning="COT-XYZ"
+    )
+    game._record_side_channel(0)
+    reasoning = [e for e in game.state.event_log if e.type is EventType.REASONING]
+    assert reasoning and reasoning[-1].data.get("raw") == "COT-XYZ"
+    assert reasoning[-1].data.get("text") == "summary"
+
+
 def test_bot_only_game_emits_no_comms_events(board):
     # The whole Step 2 layer is inert for plain bots: a heuristic game must produce
     # none of the communication events, so its log (and hash) is unchanged.
@@ -79,3 +105,40 @@ def test_prompt_never_leaks_other_players_private_channels(board):
     # The recipient P2, however, does see the DM addressed to it.
     prompt2 = render_user_prompt(PlayerView(state, 2, legal))
     assert "SECRET-DM-TEXT" in prompt2
+
+
+def test_pending_trade_renders_from_responders_perspective(board):
+    # Regression for the give/receive swap: the proposer's `give` (what they hand
+    # over) must show under "they give you", and their `receive` (what they want
+    # back) under "you give them". Getting this backwards silently corrupts every
+    # trade a model is offered — it was live in the first real run.
+    game = new_game(board)
+    state = game.state
+    state.phase = TurnPhase.TRADE_RESPONSE
+    own(state, 1, 8)  # P1 owns Vermont Avenue (index 8)
+    # P1 (proposer) offers: P1 gives Vermont, P1 receives $150 from P0.
+    state.pending_trade = PendingTrade(
+        proposer_id=1,
+        target_id=0,
+        give=TradeBundle(properties=(8,)),
+        receive=TradeBundle(cash=150),
+    )
+    legal = frozenset({"AcceptTrade", "RejectTrade", "ProposeTrade"})
+    text = render_user_prompt(PlayerView(state, 0, legal))
+    gives = next(line for line in text.splitlines() if "they give you:" in line)
+    takes = next(line for line in text.splitlines() if "you give them:" in line)
+    assert "Vermont" in gives and "$150" not in gives  # responder RECEIVES the property
+    assert "$150" in takes and "Vermont" not in takes  # responder GIVES the cash
+
+
+def test_holdings_render_house_and_mortgage_tags(board):
+    # The model acts on what this layer shows; pin the building/mortgage tags.
+    game = new_game(board)
+    state = game.state
+    state.phase = TurnPhase.POST_ROLL
+    own(state, 0, 11, 13)  # P0 owns St. Charles (11) + States (13)
+    state.properties[11].houses = 2
+    state.properties[13].mortgaged = True
+    text = render_user_prompt(PlayerView(state, 0, LEGAL_ACTIONS[TurnPhase.POST_ROLL]))
+    assert "11:St. Charles Place[+2h]" in text
+    assert "13:States Avenue[mortgaged]" in text

@@ -25,8 +25,19 @@ from snake_eyes.analysis.boxscore import (
     write_box_score,
     write_summary,
 )
+from snake_eyes.analysis.cost import (
+    cost_report,
+    game_cost_usd,
+    per_model_spend,
+    run_cost_usd,
+)
 from snake_eyes.analysis.judge import MockJudge, build_dossier, judge_game
 from snake_eyes.analysis.pledges import betrayal_rate, classify_pledges
+from snake_eyes.analysis.run_report import build_significance, build_summary
+from snake_eyes.analysis.significance import (
+    compute_significance,
+    format_significance,
+)
 from snake_eyes.analysis.trades import analyze_trades
 from snake_eyes.analysis.transcript import build_header, load_transcript, write_transcript
 
@@ -39,9 +50,17 @@ __all__ = [
     "build_box_score",
     "build_dossier",
     "build_header",
+    "build_significance",
+    "build_summary",
     "classify_pledges",
+    "compute_significance",
+    "cost_report",
+    "format_significance",
+    "game_cost_usd",
     "judge_game",
     "load_transcript",
+    "per_model_spend",
+    "run_cost_usd",
     "write_box_score",
     "write_summary",
     "write_transcript",

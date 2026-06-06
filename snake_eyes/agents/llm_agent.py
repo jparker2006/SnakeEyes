@@ -17,6 +17,7 @@ construction.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from snake_eyes.agents.prompt import build_static_prompt, render_user_prompt
@@ -37,7 +38,12 @@ from snake_eyes.engine.reject import Ok
 from snake_eyes.engine.validation import validate
 
 DEFAULT_TEMPERATURE = 0.7
-DEFAULT_MAX_TOKENS = 512  # Step 2.6: ceiling to avoid truncation; real outputs ~150-350
+# Reasoning is ON and uncapped (research-design lock): the hidden CoT is generated
+# tokens that count against this ceiling, and the measured worst case was ~8.3K
+# (DeepSeek), so the old 512 guaranteed truncation. ~10K sits just above that burn
+# with room for the small envelope (~150-350 tok); response_format keeps the visible
+# reply pure JSON so the budget is spent on thinking, not prose.
+DEFAULT_MAX_TOKENS = 10000
 DEFAULT_RETRY_CAP = 3
 
 
@@ -140,7 +146,11 @@ class LLMAgent:
                 continue
             result = validate(view.state, decision.action, view.actor_id)
             if isinstance(result, Ok):
-                self.last_decision = decision
+                # Attach the provider's raw chain-of-thought (reasoning models only)
+                # to the accepted decision so the engine can log it; replace only
+                # when present, leaving mock/bot decisions byte-identical.
+                cot = getattr(self.provider, "last_reasoning", None)
+                self.last_decision = replace(decision, raw_reasoning=cot) if cot else decision
                 return decision.action
             self.illegal_proposals += 1
             feedback = (

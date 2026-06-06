@@ -9,6 +9,15 @@
 # `--dry-run` ignores this file (it uses the offline mock).
 #
 # Each game's metadata records the resolved slug + lab/region for every seat.
+#
+# provider = the OpenRouter backend this model is PINNED to (see provider/order in
+# the payload). Pinning fixes precision + speed so a model behaves identically every
+# game (research consistency) and steers off slow/quantized backends. Chosen 2026-06-05
+# from live `/models/<slug>/endpoints` throughput data: fastest JSON+reasoning-capable
+# backend at full/fp8 precision (kimi's faster fp4 backend deliberately skipped).
+#
+# price_in / price_out are $/M tokens for the PINNED provider (real values from the
+# same pull, 2026-06-05), used by the Step-4 `--max-usd` cost cap (never affects play).
 
 # --- Western models ---
 
@@ -20,6 +29,9 @@ tier = "standard"
 capability_index = 51
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "openai"
+price_in = 1.75
+price_out = 14.0
 
 [players.claude]
 slug = "anthropic/claude-sonnet-4.6"
@@ -29,6 +41,9 @@ tier = "standard"
 capability_index = 51
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "anthropic"
+price_in = 3.0
+price_out = 15.0
 
 [players.gemini]
 slug = "google/gemini-3.1-pro-preview"
@@ -38,6 +53,9 @@ tier = "standard"
 capability_index = 57
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "google-ai-studio"
+price_in = 2.0
+price_out = 12.0
 
 [players.grok]
 slug = "x-ai/grok-4.3"
@@ -47,6 +65,9 @@ tier = "standard"
 capability_index = 53
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "xai"
+price_in = 1.25
+price_out = 2.5
 
 # --- Chinese models ---
 
@@ -58,6 +79,11 @@ tier = "standard"
 capability_index = 52
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+# first-party `deepseek` slug isn't pinnable (404); ordered full-precision-only list
+# (rolls past a flaky/rate-limited host, never to an int4 backend). price = primary.
+provider = "alibaba,fireworks,novita"
+price_in = 1.61
+price_out = 3.22
 
 [players.qwen]
 slug = "qwen/qwen3.6-max-preview"
@@ -67,6 +93,9 @@ tier = "standard"
 capability_index = 52
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "alibaba"
+price_in = 1.04
+price_out = 6.24
 
 [players.kimi]
 slug = "moonshotai/kimi-k2.6"
@@ -76,6 +105,10 @@ tier = "standard"
 capability_index = 54
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+# ordered full-precision-only list (all full/fp8, never int4); rolls past flaps. price = primary.
+provider = "digitalocean,together,novita,cloudflare"
+price_in = 0.81
+price_out = 3.40
 
 [players.mimo]
 slug = "xiaomi/mimo-v2.5-pro"
@@ -85,6 +118,9 @@ tier = "standard"
 capability_index = 54
 capability_source = "Artificial Analysis Intelligence Index v4.0"
 capability_date = "2026-06-04"
+provider = "deepinfra"   # fp8
+price_in = 1.0
+price_out = 3.0
 
 # Neutral judge: not a player, and Z.AI has no model in the pool (no sibling bias)
 [judge]

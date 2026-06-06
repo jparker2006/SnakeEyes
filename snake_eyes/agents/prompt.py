@@ -240,12 +240,16 @@ def _render_pending_buy(view: PlayerView, index: int) -> str:
 
 
 def _render_pending_trade(view: PlayerView, trade: PendingTrade) -> str:
-    give = _render_bundle(view, trade.give)
-    receive = _render_bundle(view, trade.receive)
+    # PendingTrade.give/receive are the PROPOSER's perspective: `give` is what the
+    # proposer hands over (so the responder RECEIVES it); `receive` is what the
+    # proposer wants back (so the responder GIVES it). Render from the responder's
+    # side accordingly — getting this backwards silently corrupts every trade.
+    proposer_gives = _render_bundle(view, trade.give)
+    proposer_receives = _render_bundle(view, trade.receive)
     return (
         f"P{trade.proposer_id} offers you a trade.\n"
-        f"    they give you: {receive}\n"
-        f"    you give them: {give}\n"
+        f"    they give you: {proposer_gives}\n"
+        f"    you give them: {proposer_receives}\n"
         f"    (Accept, Reject, or counter with ProposeTrade back to P{trade.proposer_id}.)"
     )
 

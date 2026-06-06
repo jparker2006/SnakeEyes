@@ -70,10 +70,11 @@ def _build_agents(args: argparse.Namespace, board: BoardData) -> tuple[list[Agen
     key = resolve_api_key()
     if not key:
         raise SystemExit("no OPENROUTER_API_KEY (set it in .env) — or use --dry-run.")
+    providers = [models.players[k].provider for k in lineup]
     agents = [
         LLMAgent(
             name=lineup[i],
-            provider=OpenRouterProvider(slugs[i], key),
+            provider=OpenRouterProvider(slugs[i], key, provider=providers[i]),
             seat=i,
             temperature=args.temperature,
             max_tokens=args.max_tokens,
@@ -192,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mock", action="store_true", help="use the offline mock provider")
     parser.add_argument("--dry-run", action="store_true", help="alias for --mock (no network)")
     parser.add_argument("--temperature", type=float, default=0.7)
-    parser.add_argument("--max-tokens", type=int, default=512)
+    parser.add_argument("--max-tokens", type=int, default=10000, help="ceiling incl. reasoning")
     parser.add_argument("--max-rounds", type=int, default=80, help="cost/length cap")
     parser.add_argument(
         "--free-parking-pot", action="store_true", help="re-enable the pot (default: off)"

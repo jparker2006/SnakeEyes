@@ -87,6 +87,19 @@ def test_side_channel_captured_on_success(board):
     assert agent.last_decision.private_reasoning == "plan"
     assert agent.last_decision.messages[0].text == "hi"
     assert agent.last_decision.pledges[0].to == 1
+    # A provider with no reasoning channel leaves raw_reasoning empty (inert).
+    assert agent.last_decision.raw_reasoning == ""
+
+
+def test_raw_reasoning_attached_from_provider_channel(board):
+    view = _post_roll_view(board)
+    provider = ScriptProvider(['{"private_reasoning":"summary","action":{"type":"EndTurn"}}'])
+    provider.last_reasoning = "RAW-CHAIN-OF-THOUGHT"  # like OpenRouter's reasoning field
+    agent = LLMAgent("m", provider, seat=0)
+    agent.choose_action(view)
+    assert agent.last_decision is not None
+    assert agent.last_decision.raw_reasoning == "RAW-CHAIN-OF-THOUGHT"
+    assert agent.last_decision.private_reasoning == "summary"  # envelope summary kept too
 
 
 @pytest.mark.parametrize(
